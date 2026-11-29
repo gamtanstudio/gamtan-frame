@@ -1196,18 +1196,52 @@ var MAX = 500, LONG_EDGE = 1920, QUALITY = 0.82;
     else if(!a && !b) saveFrame({ sleep_from: null, sleep_to: null });
   }
 
-  /* 지금 끄기 / 켜기 (이름이 미리보기 paintScreen과 겹쳐서 미리보기가 안 나오던 버그 → paintScr로 분리) */
+  /* 지금 끄기 / 켜기 — 누른 건 다음 자동 시간(꺼짐·켜짐)까지만, 그다음은 다시 시간표대로
+     (이름이 미리보기 paintScreen과 겹쳐서 미리보기가 안 나오던 버그 → paintScr로 분리) */
+  function scrMin(t){ var p = String(t).split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
+  function scrNext(t0, a, b){
+    var K = 9 * 3600000, day = 86400000, start = Math.floor((t0 + K) / day) * day - K, best = Infinity;
+    for(var i = 0; i < 3; i++){
+      var ta = start + i * day + a * 60000, tb = start + i * day + b * 60000;
+      if(ta > t0 && ta < best) best = ta;
+      if(tb > t0 && tb < best) best = tb;
+    }
+    return best;
+  }
+  function scrNight(){
+    if(!frame.sleep_from || !frame.sleep_to) return false;
+    var a = scrMin(frame.sleep_from), b = scrMin(frame.sleep_to);
+    if(a === b) return false;
+    var d = new Date(Date.now() + 9 * 3600000), now = d.getUTCHours() * 60 + d.getUTCMinutes();
+    return (a < b) ? (now >= a && now < b) : (now >= a || now < b);
+  }
+  function scrDark(){
+    var m = frame.screen_manual, at = frame.screen_manual_at ? Date.parse(frame.screen_manual_at) : 0;
+    if(m && at){
+      if(!frame.sleep_from || !frame.sleep_to) return m === "off";
+      var a = scrMin(frame.sleep_from), b = scrMin(frame.sleep_to);
+      if(a === b || Date.now() < scrNext(at, a, b)) return m === "off";
+    }else if(frame.screen_off){ return true; }
+    return scrNight();
+  }
   function paintScr(){
-    var off = !!frame.screen_off;
+    var off = scrDark();
     $("scrState").textContent = off ? "꺼져 있습니다" : "켜져 있습니다";
     $("scrBtn").textContent = off ? "지금 켜기" : "지금 끄기";
   }
+  setInterval(function(){ if(frame) paintScr(); }, 30000);
   $("scrBtn").addEventListener("click", function(){
-    var off = !frame.screen_off;
-    frame.screen_off = off; paintScr();
-    sb.from("frames").update({ screen_off: off }).eq("id", frame.id).then(function(r){
-      if(r.error){ frame.screen_off = !off; paintScr(); toast("바꾸지 못했습니다"); return; }
-      toast(off ? "30초 안에 액자 화면이 꺼집니다" : "30초 안에 액자 화면이 켜집니다");
+    var off = !scrDark();
+    var prev = { screen_off: frame.screen_off, screen_manual: frame.screen_manual, screen_manual_at: frame.screen_manual_at };
+    var patch = { screen_off: off, screen_manual: off ? "off" : "on", screen_manual_at: new Date().toISOString() };
+    frame.screen_off = patch.screen_off; frame.screen_manual = patch.screen_manual; frame.screen_manual_at = patch.screen_manual_at;
+    paintScr();
+    sb.from("frames").update(patch).eq("id", frame.id).then(function(r){
+      if(r.error){
+        frame.screen_off = prev.screen_off; frame.screen_manual = prev.screen_manual; frame.screen_manual_at = prev.screen_manual_at;
+        paintScr(); toast("바꾸지 못했습니다"); return;
+      }
+      toast(off ? "30초 안에 꺼지고, 다음 자동 켜짐 시간에 다시 켜집니다" : "30초 안에 켜지고, 다음 자동 꺼짐 시간에 다시 꺼집니다");
     });
   });
 })();

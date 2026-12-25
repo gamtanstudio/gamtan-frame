@@ -120,6 +120,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>if(!window.supabase){ setTimeout(function(){ location.reload(); }, 15000); }</script>
 <script>
 /* ═══════════════════════════════════════════════════════════
    ▼▼▼ 여기 세 줄만 바꾸세요 ▼▼▼
@@ -148,6 +149,9 @@ var POLL_MS  = 5 * 60 * 1000;
   var rot = new URLSearchParams(location.search).get("r");
   if(rot === "90" || rot === "270") document.documentElement.classList.add("r" + rot);
   else rot = "";
+  /* 모니터(웹 주소) 화면은 시간으로 끄지 않음. 주소 끝에 &sleep=1 을 붙인 화면만 밤에 끔 */
+  var USE_SLEEP = new URLSearchParams(location.search).get("sleep") === "1";
+  var bootAt = Date.now(), lastShown = 0, failStreak = 0, retryT = null, firstVer = null;
 
   var sb = window.supabase.createClient(SB_URL, SB_KEY);
 
@@ -255,10 +259,12 @@ var POLL_MS  = 5 * 60 * 1000;
         failCount++;
         if(!photos.length){
           say("액자를 찾지 못했습니다", "사진관에 문의해 주세요");
+          soon();
         }
         return;
       }
       failCount = 0;
+      checkVer();
       lastSync = new Date();
       var d = r.data;
 
@@ -288,8 +294,23 @@ var POLL_MS  = 5 * 60 * 1000;
       return measure(ordered(list));
     }, function(){
       failCount++;
-      if(!photos.length) say("연결을 기다리는 중입니다", "와이파이를 확인해 주세요");
+      if(!photos.length){ say("연결을 기다리는 중입니다", "와이파이를 확인해 주세요"); soon(); }
     });
+  }
+  function soon(){
+    clearTimeout(retryT);
+    retryT = setTimeout(fetchManifest, 10000);
+  }
+  /* 화면을 손으로 새로 고칠 수 없는 모니터용: 고친 화면이 올라오면 스스로 다시 열기 */
+  function checkVer(){
+    try{
+      fetch("ver.txt?_=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.ok ? r.text() : null; }).then(function(t){
+        if(!t) return;
+        t = t.trim();
+        if(firstVer === null) firstVer = t;
+        else if(t !== firstVer) location.reload();
+      }).catch(function(){});
+    }catch(e){}
   }
 
   /* ---------- 가로/세로 재기 ---------- */
@@ -360,20 +381,28 @@ var POLL_MS  = 5 * 60 * 1000;
       (incoming._urls || []).forEach(function(u){ URL.revokeObjectURL(u); });
       incoming._urls = srcs.filter(function(s){ return s.tmp; }).map(function(s){ return s.src; });
       panes.innerHTML = "";
-      var pending = group.length, went = false;
+      var pending = group.length, went = false, okN = 0, errN = 0;
       var go = function(){
         if(went || myTurn !== turn) return; went = true;
         incoming.classList.add("on");
         outgoing.classList.remove("on");
       };
-      var ready = function(){ if(--pending <= 0) go(); };
-      setTimeout(go, 4000);
+      var skip = function(){
+        if(went || myTurn !== turn) return; went = true;
+        failStreak++;
+        setTimeout(function(){ if(myTurn === turn) next(); }, Math.min(2000 * failStreak, 30000));
+      };
+      var ready = function(ok){
+        if(ok){ okN++; failStreak = 0; lastShown = Date.now(); try{ sessionStorage.removeItem("gtReload"); }catch(e){} } else errN++;
+        if(--pending <= 0){ if(okN) go(); else skip(); }
+      };
+      setTimeout(function(){ if(errN < group.length) go(); }, 4000);
       group.forEach(function(p, k){
         var pane = document.createElement("div"); pane.className = "pane";
         var bg = document.createElement("div"); bg.className = "bg";
         bg.style.backgroundImage = 'url("' + srcs[k].src + '")';
         var im = document.createElement("img"); im.alt = "";
-        im.onload = ready; im.onerror = ready;
+        im.onload = function(){ ready(true); }; im.onerror = function(){ ready(false); };
         im.src = srcs[k].src;
         pane.appendChild(bg); pane.appendChild(im);
         panes.appendChild(pane);
@@ -400,6 +429,7 @@ var POLL_MS  = 5 * 60 * 1000;
 
   /* ---------- 밤에 끄기 ---------- */
   function isNight(){
+    if(!USE_SLEEP) return false;
     if(!conf.sleep_from || !conf.sleep_to) return false;
     var d = new Date();
     var now = d.getHours() * 60 + d.getMinutes();
@@ -414,8 +444,8 @@ var POLL_MS  = 5 * 60 * 1000;
   setInterval(function(){
     var on = isNight();
     night.classList.toggle("on", on);
-    if(on) clearInterval(timer);
-    else if(!timer && slides.length > 1) restart();
+    if(on){ clearInterval(timer); timer = null; }
+    else if(!timer && slides.length > 1){ next(); restart(); }
   }, 20000);
 
   /* ---------- 숨은 문 ---------- */
@@ -462,6 +492,24 @@ var POLL_MS  = 5 * 60 * 1000;
   });
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) keepAwake(); });
   keepAwake();
+
+  /* ---------- 멈춤 살피기 ---------- */
+  setInterval(function(){
+    if(isNight() || document.hidden) return;
+    var now = Date.now();
+    var quiet = now - (lastShown || bootAt);
+    var limit = Math.max(90000, (conf.interval_sec || 30) * 3000 + 60000);
+    var stuck = lastShown ? (slides.length > 1 && quiet > limit) : (now - bootAt > 20000 && (photos.length || failCount));
+    if(!stuck) return;
+    var d = new Date();
+    showCache("사진 " + photos.length + "장 · 받기 실패 " + failStreak + " · 연결 실패 " + failCount + " · " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2));
+    if(quiet > limit){
+      var n = 0;
+      try{ n = +(sessionStorage.getItem("gtReload") || 0); sessionStorage.setItem("gtReload", n + 1); }catch(e){}
+      if(n < 5) location.reload();
+      else { failStreak = 0; fetchManifest(); if(slides.length){ next(); restart(); } }
+    }
+  }, 15000);
 
   /* ---------- 시작 ---------- */
   fetchManifest();

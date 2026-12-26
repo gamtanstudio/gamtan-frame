@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>감탄사진관 상품</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b0a09;overflow:hidden;cursor:none}
+body{font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0;overflow:hidden;background:#0b0a09}
+
+/* 사진 두 겹 (번갈아 씀) */
+.ph{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
+.ph .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(38px) brightness(.55) saturate(1.1)}
+.ph .im{position:absolute;inset:0;background-size:cover;background-position:center 30%;background-repeat:no-repeat}
+.ph.on{opacity:1}
+.ph.cut .im{animation:punch .52s cubic-bezier(.2,.8,.2,1) both}
+.ph.cut.alt .im{animation-name:punchAlt}
+.ph.hero .im{animation:drift 9s linear both}
+@keyframes punch{0%{transform:scale(1.16)}100%{transform:scale(1.02)}}
+@keyframes punchAlt{0%{transform:scale(1.02) translateX(-2.2%)}100%{transform:scale(1.08) translateX(0)}}
+@keyframes drift{0%{transform:scale(1.03)}100%{transform:scale(1.12)}}
+
+/* 가로 화면: 사진은 왼쪽 세로 판, 글은 오른쪽 */
+@media (orientation:landscape){
+  .ph .im{left:0;right:auto;width:calc(100vh * .72);max-width:58vw;background-position:center 25%}
+  .ph .im::after{content:"";position:absolute;inset:0;box-shadow:0 0 12vh 2vh rgba(0,0,0,.45)}
+}
+
+/* 하얀 번쩍 */
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}
+#flash.go{animation:fl .22s ease-out}
+@keyframes fl{0%{opacity:.75}100%{opacity:0}}
+
+/* 컷 번호 */
+#count{position:absolute;z-index:6;top:4.2vh;right:4.2vw;font-weight:600;font-size:1.7vh;letter-spacing:.32em;opacity:0;transition:opacity .2s}
+#count.on{opacity:.85}
+#count b{font-weight:800}
+
+/* 상품 이름 인트로 */
+#intro{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0a09;opacity:0;pointer-events:none}
+#intro.on{opacity:1}
+#intro .en{font-size:1.8vh;font-weight:600;letter-spacing:.5em;text-indent:.5em;opacity:.55;margin-bottom:2.2vh}
+#intro .ko{font-size:min(8.4vh,11vw);font-weight:800;letter-spacing:-.03em}
+#intro.on .en{animation:up .5s .05s both}
+#intro.on .ko{animation:slam .5s .1s cubic-bezier(.2,1.4,.3,1) both}
+#intro .bar{width:0;height:.5vh;background:#fff;margin-top:3vh;border-radius:9px}
+#intro.on .bar{animation:bar .55s .25s cubic-bezier(.7,0,.2,1) forwards}
+@keyframes bar{to{width:min(16vh,22vw)}}
+@keyframes up{from{opacity:0;transform:translateY(1.4vh)}to{opacity:.55;transform:none}}
+@keyframes slam{0%{opacity:0;transform:scale(1.5)}60%{opacity:1}100%{opacity:1;transform:scale(1)}}
+
+/* 가격 카드 */
+#shade{position:absolute;inset:0;z-index:6;opacity:0;transition:opacity .7s;
+  background:linear-gradient(180deg,rgba(0,0,0,0) 34%,rgba(8,7,6,.55) 62%,rgba(8,7,6,.94) 100%)}
+#shade.on{opacity:1}
+#card{position:absolute;z-index:7;left:6.5vw;right:6.5vw;bottom:7vh;pointer-events:none}
+#card>*{opacity:0}
+#card .en{font-size:1.65vh;font-weight:600;letter-spacing:.46em;opacity:0}
+#card .ko{font-size:min(6vh,9vw);font-weight:800;letter-spacing:-.03em;margin-top:1.3vh;line-height:1.1}
+#card .price{display:flex;align-items:baseline;gap:.25em;margin-top:1.6vh;font-weight:800;letter-spacing:-.04em;font-size:min(12vh,15vw);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#card .price small{font-size:.34em;font-weight:700;letter-spacing:-.01em}
+#card .price small,#card .price em{flex-shrink:0;white-space:nowrap}
+#card .price em{font-style:normal;font-size:.3em;font-weight:600;opacity:.7;letter-spacing:0;margin-left:.2em}
+#card .pre{font-size:2vh;font-weight:600;opacity:0;margin-top:2.6vh;letter-spacing:.02em}
+#card .line{height:1px;background:rgba(255,255,255,.4);margin-top:2.6vh;transform-origin:left;transform:scaleX(0)}
+#card .inc{margin-top:2.2vh;font-size:min(2.35vh,3.6vw);font-weight:500;line-height:1.65;letter-spacing:-.01em}
+#card .inc span{display:inline-block;margin-right:1.1em;white-space:nowrap}
+#card .inc span::before{content:"";display:inline-block;width:.42em;height:.42em;border-radius:50%;background:#fff;margin-right:.55em;vertical-align:.14em;opacity:.9}
+#card .note{margin-top:1.2vh;font-size:min(1.85vh,2.9vw);font-weight:400;opacity:0}
+
+#card.on .en{animation:fadeTo .5s .05s forwards;--o:.6}
+#card.on .ko{animation:rise .55s .12s cubic-bezier(.2,.9,.2,1) forwards}
+#card.on .pre{animation:fadeTo .4s .3s forwards;--o:.75}
+#card.on .price{animation:drop .62s .42s cubic-bezier(.2,1.5,.35,1) forwards}
+#card.on .line{opacity:1;animation:draw .7s .75s cubic-bezier(.7,0,.2,1) forwards}
+#card.on .inc{animation:rise .5s .95s cubic-bezier(.2,.9,.2,1) forwards}
+#card.on .note{animation:fadeTo .5s 1.2s forwards;--o:.6}
+@keyframes fadeTo{to{opacity:var(--o,1)}}
+@keyframes rise{from{opacity:0;transform:translateY(2.4vh)}to{opacity:1;transform:none}}
+@keyframes drop{0%{opacity:0;transform:translateY(-7vh) scale(1.25)}55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes draw{to{transform:scaleX(1)}}
+
+@media (orientation:landscape){
+  #shade{background:linear-gradient(90deg,rgba(0,0,0,0) 30%,rgba(8,7,6,.5) 48%,rgba(8,7,6,.9) 62%)}
+  #card{left:auto;right:5vw;bottom:auto;top:50%;transform:translateY(-50%);width:42vw}
+  #card .ko{font-size:6.4vh}
+  #card .price{font-size:min(15vh,8.6vw)}
+  #card .inc{font-size:2.7vh}
+  #card .note{font-size:2.1vh}
+  #count{right:auto;left:3vw}
+}
+
+/* 맨 위 로고 줄 */
+#brand{position:absolute;z-index:9;top:4vh;left:6.5vw;font-size:1.7vh;font-weight:700;letter-spacing:.34em;opacity:.8}
+@media (orientation:landscape){#brand{left:auto;right:5vw}}
+
+/* 넘어갈 때 닫히는 막 */
+#wipe{position:absolute;inset:0;z-index:10;background:#0b0a09;transform:translateY(101%)}
+#wipe.in{transition:transform .5s cubic-bezier(.7,0,.2,1);transform:none}
+#wipe.out{transition:transform .5s cubic-bezier(.7,0,.2,1);transform:translateY(-101%)}
+
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.2vh;opacity:.5;z-index:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="msg">준비 중…</div>
+  <div class="ph" id="pA"><div class="bg"></div><div class="im"></div></div>
+  <div class="ph" id="pB"><div class="bg"></div><div class="im"></div></div>
+  <div id="flash"></div>
+  <div id="shade"></div>
+  <div id="count"></div>
+  <div id="brand">GAMTAN STUDIO</div>
+  <div id="card">
+    <div class="en"></div>
+    <div class="ko"></div>
+    <div class="pre"></div>
+    <div class="price"></div>
+    <div class="line"></div>
+    <div class="inc"></div>
+    <div class="note"></div>
+  </div>
+  <div id="intro"><div class="en"></div><div class="ko"></div><div class="bar"></div></div>
+  <div id="wipe"></div>
+</div>
+
+<script>
+/* ═════════ 여기만 고치면 됩니다: 상품·가격·사진 ═════════ */
+var BASE = "https://sdjhvtljrzkvniwdtwir.supabase.co/storage/v1/object/public/frame-photos/67d10457-0e52-4f19-b9e7-a62b0470dede/";
+var PRODUCTS = [
+  { key:"simple", en:"SIMPLE FAMILY", ko:"심플패밀리", pre:"성인 2인 기준", price:"100,000", tail:"부터",
+    inc:["5x7 액자 1개","원본 30컷 이상","촬영 60분"], note:"성인 +50,000 · 자녀 +30,000",
+    photos:["1795673730250_v3iw1x6","1795673736211_npor4t9","1795673783732_9mfoez9","1795743176755_2o88o9t","1795743178200_3wy11pr","1795743182424_jxnan9z"] },
+  { key:"story", en:"GAMTAN STORY", ko:"감탄스토리", pre:"성인 2인 기준", price:"250,000", tail:"부터",
+    inc:["8x10 액자 1개","원본 100컷 이상","촬영 60분"], note:"성인 +100,000 · 자녀 +50,000",
+    photos:["1795673756193_z0bxwbm","1795673757311_qvni5bw","1795673758438_vecbrmu","1795673791946_4bpdsca","1795673794670_23brrwe","1795743072945_az9xdf1"] },
+  { key:"growth", en:"GROWING FAMILY", ko:"가족성장 프로젝트", pre:"3년 동안 매년 한 번", price:"150,000", tail:"매년",
+    inc:["매년 8x10 액자 1개","전체 원본","3인 가족 기준"], note:"자녀 1명 추가 +20,000",
+    photos:["1795673731093_w4oavbo","1795673746775_cmpfcma","1795673749873_109ecyf","1795673797941_9ngmzf7","1795743113370_22ymyfr","1795743116193_5eq6qqb"] },
+  { key:"kids", en:"BABY & KIDS", ko:"베이비 & 키즈 프로필", pre:"아이 1인", price:"150,000", tail:"",
+    inc:["5x7 액자 1개","원본 50컷 이상","촬영 60분"], note:"주말·공휴일 추가 금액 없음",
+    photos:["1795673733177_3vc8u3e","1795673733999_k8f74g9","1795743105735_zddoekd","1795673797548_2n6494e","1795673730678_taz2dfy","1795673734798_cy70e4c"] },
+  { key:"big", en:"BIG FAMILY STORY", ko:"대가족 STORY", pre:"4인 기준", price:"450,000", tail:"부터",
+    inc:["전체 원본","액자컷 보정","금액별 액자 1개"], note:"1인 추가 +50,000",
+    photos:["1795673729395_grw2w17","1795673744748_sj9amah","1795673754547_fcw65s9","1795673755120_hv869rc","1795673761218_d68gdus","1795673771881_7l8c3x8"] },
+  { key:"profile", en:"PROFILE", ko:"감탄 프로필", pre:"1인", price:"200,000", tail:"",
+    inc:["보정 파일 2컷","촬영 30분 이내"], note:"연주 · 오디션 프로필 포함",
+    photos:["1795673760604_3fzvcgu","1795743120495_cauh332","1795743121903_0vucdoj","1795743123329_ukutuo9","1795743124820_xn7fww8","1795743126243_kyf6ft0"] },
+  { key:"jangsu", en:"FOR PARENTS", ko:"부모님 장수 프로필", pre:"1인", price:"200,000", tail:"",
+    inc:["11x14 액자 1개","촬영 30분 이내"], note:"",
+    photos:["1795673742929_hoyqp78","1795673743576_ey58zz2","1795673728114_bsjk9lp","1795743172515_opi2p2s","1795673742004_ftfl6al","1795673782451_uvmtrnp"] },
+  { key:"friend", en:"FRIENDS", ko:"우정 촬영", pre:"촬영 100,000 +", price:"60,000", tail:"1인",
+    inc:["1인당 5x7 액자 1개","전체 원본"], note:"",
+    photos:["1795673737332_f0c8wcf","1795673740181_k5gyfj1","1795673741626_511ks0u","1795673751750_7ihnvl0","1795743074353_n6hwrmz","1795743076440_px5k5kh"] }
+];
+var CUTS = [620, 520, 440, 380, 340];   /* 앞 5장이 넘어가는 빠르기(ms), 6번째 장에서 가격 */
+var HOLD = 6500;                         /* 가격이 떠 있는 시간(ms) */
+/* ═══════════════════════════════════════════════════ */
+
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var q = location.search;
+  var only = (q.match(/[?&]p=([a-z]+)/) || [])[1];
+  var list = only ? PRODUCTS.filter(function(p){ return p.key === only; }) : PRODUCTS;
+  if(!list.length) list = PRODUCTS;
+
+  var slots = [$("pA"), $("pB")], cur = 0;
+  function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function url(n){ return BASE + n + ".jpg"; }
+  function load(n){
+    return new Promise(function(res){
+      var i = new Image();
+      i.onload = function(){ res(true); };
+      i.onerror = function(){ res(false); };
+      i.src = url(n);
+    });
+  }
+  function preload(p){
+    return Promise.all(p.photos.map(load)).then(function(ok){
+      return p.photos.filter(function(_, i){ return ok[i]; });
+    });
+  }
+  function show(name, cls, alt){
+    var nx = slots[1 - cur], old = slots[cur];
+    nx.className = "ph";
+    nx.querySelector(".im").style.backgroundImage = "url('" + url(name) + "')";
+    nx.querySelector(".bg").style.backgroundImage = "url('" + url(name) + "')";
+    void nx.offsetWidth;
+    nx.className = "ph on " + cls + (alt ? " alt" : "");
+    old.className = "ph";
+    cur = 1 - cur;
+  }
+  function flash(){ var f = $("flash"); f.className = ""; void f.offsetWidth; f.className = "go"; }
+  function fillCard(p){
+    var c = $("card");
+    c.querySelector(".en").textContent = p.en;
+    c.querySelector(".ko").textContent = p.ko;
+    c.querySelector(".pre").textContent = p.pre || "";
+    c.querySelector(".price").innerHTML = p.price + "<small>원</small>" + (p.tail ? "<em>" + p.tail + "</em>" : "");
+    c.querySelector(".inc").innerHTML = p.inc.map(function(t){ return "<span>" + t + "</span>"; }).join("");
+    c.querySelector(".note").textContent = p.note || "";
+  }
+
+  function play(p, photos){
+    var intro = $("intro"), card = $("card"), shade = $("shade"), count = $("count"), wipe = $("wipe");
+    intro.querySelector(".en").textContent = p.en;
+    intro.querySelector(".ko").textContent = p.ko;
+    fillCard(p);
+    card.className = ""; shade.className = "";
+    intro.className = "on";
+    wipe.className = "out";
+    return wait(1350).then(function(){
+      intro.className = "";
+      var n = photos.length, i = 0;
+      function cut(){
+        flash();
+        show(photos[i], "cut", i % 2);
+        count.innerHTML = "<b>" + ("0" + (i + 1)).slice(-2) + "</b> / " + ("0" + n).slice(-2);
+        count.className = "on";
+        var d = CUTS[Math.min(i, CUTS.length - 1)];
+        i++;
+        if(i < n - 1) return wait(d).then(cut);
+        return wait(d);
+      }
+      return (n > 1 ? cut() : Promise.resolve()).then(function(){
+        flash();
+        show(photos[n - 1], "hero");
+        count.className = "";
+        shade.className = "on";
+        card.className = "on";
+        return wait(HOLD);
+      });
+    }).then(function(){
+      wipe.className = "";
+      void wipe.offsetWidth;
+      wipe.className = "in";
+      return wait(560);
+    });
+  }
+
+  var idx = 0;
+  function next(){
+    var p = list[idx % list.length]; idx++;
+    preload(p).then(function(ok){
+      if(!ok.length){ setTimeout(next, 800); return; }
+      $("msg").style.display = "none";
+      play(p, ok).then(next);
+    });
+  }
+  /* 다음 상품 사진도 미리 받아 둠 */
+  list.forEach(function(p, i){ setTimeout(function(){ preload(p); }, 1500 * (i + 1)); });
+  next();
+})();
+</script>
+</body>
+</html>

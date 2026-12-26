@@ -253,6 +253,14 @@ var POLL_MS  = 5 * 60 * 1000;
   }
 
   /* ---------- 창고에서 받아오기 ---------- */
+  var only = {}, onlyTxt = "";
+  function readOnly(){
+    return fetch("only.json?_=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.ok ? r.text() : null; }).then(function(t){
+      if(t === null || t === onlyTxt) return false;
+      only = JSON.parse(t) || {}; onlyTxt = t;
+      return true;
+    }).catch(function(){ return false; });
+  }
   function fetchManifest(){
     return sb.rpc("frame_manifest", { p_token: FRAME_TOKEN }).then(function(r){
       if(r.error || !r.data){
@@ -278,6 +286,12 @@ var POLL_MS  = 5 * 60 * 1000;
 
       var list = d.photos || [];
       if(list.length) tidyCache(list);
+      /* only.json 에 적힌 사진만 잠깐 보여 주기 (비어 있으면 전체) */
+      var pick = only[d.code] || [];
+      if(pick.length){
+        var few = list.filter(function(p){ return pick.indexOf(p.path.split("/").pop()) >= 0; });
+        if(few.length) list = few;
+      }
       var key  = conf.play_order + "#" + list.map(function(p){ return p.path; }).join("|");
 
       if(!list.length){
@@ -512,8 +526,9 @@ var POLL_MS  = 5 * 60 * 1000;
   }, 15000);
 
   /* ---------- 시작 ---------- */
-  fetchManifest();
+  readOnly().then(fetchManifest);
   setInterval(fetchManifest, POLL_MS);
+  setInterval(function(){ readOnly().then(function(ch){ if(ch) fetchManifest(); }); }, 20000);
   document.addEventListener("visibilitychange", function(){
     if(!document.hidden) fetchManifest();
   });
